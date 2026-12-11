@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análisis: directores y calificaciones en IMDb</title>
+<style>
+  :root {
+    --azul: #257de0;
+    --azul-suave: #e8f1fc;
+    --naranja: #f47230;
+    --naranja-suave: #fdeee6;
+    --texto: #191919;
+    --texto-2: #555;
+    --fondo: #f6f5f2;
+    --tarjeta: #ffffff;
+    --borde: #e4e2dc;
+    --verde: #1f8a4c;
+    --verde-suave: #e7f5ec;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--texto);
+    background: var(--fondo);
+  }
+
+  /* Barra superior con botón de regreso */
+  .barra {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(246, 245, 242, 0.95);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--borde);
+  }
+  .barra-interior {
+    max-width: 860px; margin: 0 auto;
+    padding: 10px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .boton {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--azul); color: #fff;
+    text-decoration: none; font-weight: 600; font-size: 15px;
+    padding: 10px 16px; border-radius: 999px;
+    min-height: 44px;
+  }
+  .boton:hover, .boton:focus-visible { background: #1b66bb; }
+  .barra-titulo { font-size: 14px; color: var(--texto-2); text-align: right; }
+
+  main { max-width: 860px; margin: 0 auto; padding: 0 18px 40px; }
+
+  /* Portada */
+  .portada { padding: 40px 0 16px; }
+  .etiqueta {
+    display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--azul);
+  }
+  h1 { font-size: clamp(28px, 6vw, 42px); line-height: 1.15; margin: 8px 0 14px; }
+  .entrada { font-size: 19px; color: var(--texto-2); margin: 0; }
+
+  /* Índice */
+  .indice { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 8px; padding: 0; list-style: none; }
+  .indice a {
+    display: block; text-decoration: none; color: var(--texto);
+    background: var(--tarjeta); border: 1px solid var(--borde);
+    padding: 8px 14px; border-radius: 999px; font-size: 15px;
+  }
+  .indice a:hover { border-color: var(--azul); color: var(--azul); }
+
+  /* Secciones */
+  section {
+    background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 16px;
+    padding: 26px 22px; margin-top: 22px;
+    scroll-margin-top: 80px;
+  }
+  .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--azul); color: #fff; font-weight: 700; font-size: 15px;
+    margin-right: 10px; flex-shrink: 0;
+  }
+  h2 { display: flex; align-items: center; font-size: 24px; margin: 0 0 14px; line-height: 1.25; }
+  h3 { font-size: 19px; margin: 30px 0 6px; }
+  p { margin: 0 0 14px; }
+
+  /* Datos clave */
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0 6px; }
+  .cifra { background: var(--fondo); border-radius: 12px; padding: 14px 16px; }
+  .cifra strong { display: block; font-size: 28px; line-height: 1.1; }
+  .cifra span { font-size: 14px; color: var(--texto-2); }
+
+  /* Hipótesis */
+  .cita {
+    border-left: 5px solid var(--azul); background: var(--azul-suave);
+    padding: 16px 18px; border-radius: 0 12px 12px 0;
+    font-size: 19px; font-weight: 600; margin: 6px 0 16px;
+  }
+
+  /* Pasos */
+  .pasos { list-style: none; padding: 0; margin: 0; counter-reset: paso; }
+  .pasos li {
+    position: relative; padding: 0 0 18px 46px; counter-increment: paso;
+  }
+  .pasos li::before {
+    content: counter(paso);
+    position: absolute; left: 0; top: 0;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--fondo); border: 1px solid var(--borde);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+  }
+  .pasos li:last-child { padding-bottom: 0; }
+
+  /* Grupos */
+  .grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+  .grupo { border-radius: 12px; padding: 14px 16px; }
+  .grupo.azul { background: var(--azul-suave); border-top: 5px solid var(--azul); }
+  .grupo.naranja { background: var(--naranja-suave); border-top: 5px solid var(--naranja); }
+  .grupo b { display: block; font-size: 16px; }
+  .grupo span { font-size: 14px; color: var(--texto-2); }
+
+  /* Gráficas */
+  figure { margin: 10px 0 8px; }
+  figure img {
+    display: block; width: 100%; height: auto;
+    border: 1px solid var(--borde); border-radius: 12px; background: #fff;
+  }
+  figcaption { font-size: 15px; color: var(--texto-2); margin-top: 8px; }
+  .separador { border: 0; border-top: 1px solid var(--borde); margin: 30px 0 0; }
+  .subtitulo-bloque {
+    font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--texto-2); margin: 26px 0 0;
+  }
+
+  /* Tablas */
+  .tabla-envoltura { overflow-x: auto; margin: 10px 0 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; min-width: 320px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-2); }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  th.n { text-align: right; }
+  tr.alto td { font-weight: 700; }
+
+  /* Nota */
+  .nota {
+    background: var(--fondo); border-radius: 12px; padding: 14px 16px;
+    font-size: 15px; color: var(--texto-2); margin: 14px 0 0;
+  }
+
+  /* Conclusión */
+  .veredicto {
+    background: var(--verde-suave); border: 2px solid var(--verde);
+    border-radius: 14px; padding: 18px; margin: 4px 0 18px;
+  }
+  .veredicto .sello {
+    display: inline-block; background: var(--verde); color: #fff;
+    font-weight: 700; font-size: 14px; letter-spacing: .05em; text-transform: uppercase;
+    padding: 4px 12px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .veredicto p { margin: 0; font-size: 18px; }
+  ul.matices { padding-left: 20px; margin: 0 0 14px; }
+  ul.matices li { margin-bottom: 8px; }
+
+  .final { text-align: center; padding: 34px 0 10px; }
+  .final p { color: var(--texto-2); font-size: 15px; }
+
+  @media (max-width: 520px) {
+    body { font-size: 16px; }
+    section { padding: 22px 16px; border-radius: 14px; }
+    h2 { font-size: 21px; }
+    .grupos { grid-template-columns: 1fr; }
+    .barra-titulo { display: none; }
+    .cifra strong { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <div class="barra-interior">
+    <a class="boton" href="index.html">&#8592; Volver al inicio</a>
+    <span class="barra-titulo">Análisis de datos · IMDb</span>
+  </div>
+</header>
+
+<main>
+
+  <div class="portada">
+    <span class="etiqueta">Mi análisis de datos</span>
+    <h1>¿Los directores con más películas hacen películas mejor calificadas?</h1>
+    <p class="entrada">Tomé una base de datos con 1,000 películas y la analicé con Python para responder esta pregunta. Aquí les cuento qué encontré.</p>
+    <ul class="indice">
+      <li><a href="#base">La base de datos</a></li>
+      <li><a href="#hipotesis">Mi hipótesis</a></li>
+      <li><a href="#metodo">Cómo la resolví</a></li>
+      <li><a href="#hallazgos">Mis hallazgos</a></li>
+      <li><a href="#conclusion">Conclusión</a></li>
+    </ul>
+  </div>
+
+  <!-- 1. Base de datos -->
+  <section id="base">
+    <h2><span class="num">1</span>La base de datos</h2>
+    <p>Usé la base <strong>IMDB-Movie-Data</strong>, que se descarga de Kaggle. IMDb es una página muy conocida donde la gente califica películas del 1 al 10.</p>
+    <p>La base es como una tabla gigante: cada renglón es una película y cada columna es un dato de esa película, por ejemplo su <strong>director</strong>, sus <strong>actores</strong>, su <strong>año de estreno</strong> y su <strong>calificación</strong> (Rating).</p>
+    <div class="cifras">
+      <div class="cifra"><strong>1,000</strong><span>películas (renglones)</span></div>
+      <div class="cifra"><strong>12</strong><span>datos de cada una (columnas)</span></div>
+      <div class="cifra"><strong>2006–2016</strong><span>años de estreno</span></div>
+      <div class="cifra"><strong>644</strong><span>directores distintos</span></div>
+    </div>
+  </section>
+
+  <!-- 2. Hipótesis -->
+  <section id="hipotesis">
+    <h2><span class="num">2</span>Mi hipótesis</h2>
+    <p>Una hipótesis es una idea que uno cree que es cierta y que después pone a prueba con datos. La mía fue:</p>
+    <div class="cita">Los directores que han realizado más películas tienden a obtener una calificación promedio más alta que aquellos con menor cantidad de producciones.</div>
+    <p>La idea detrás es sencilla: si un director ha hecho muchas películas, tiene más experiencia y quizá por eso sus películas gustan más.</p>
+  </section>
+
+  <!-- 3. Método -->
+  <section id="metodo">
+    <h2><span class="num">3</span>Cómo la resolví</h2>
+    <ol class="pasos">
+      <li><strong>Revisé la base.</strong> Primero la abrí en Python con la librería pandas para ver qué columnas tenía y cómo venían los datos.</li>
+      <li><strong>Conté las películas de cada director.</strong> Por ejemplo, Ridley Scott aparece 8 veces en la base.</li>
+      <li>
+        <strong>Separé a los directores en dos equipos.</strong> Puse la línea en “más de 3 películas”:
+        <div class="grupos">
+          <div class="grupo azul"><b>Directores frecuentes</b><span>Más de 3 películas en la base · 191 películas en total</span></div>
+          <div class="grupo naranja"><b>Resto de directores</b><span>3 películas o menos · 809 películas en total</span></div>
+        </div>
+      </li>
+      <li><strong>Comparé las calificaciones de los dos equipos.</strong> Saqué el promedio de cada uno y vi cuál era más alto.</li>
+      <li><strong>Revisé si la diferencia no era pura suerte.</strong> Usé una prueba estadística llamada <em>Mann-Whitney</em>. Es como un árbitro: compara las calificaciones de los dos equipos y nos dice qué tan probable sería ver una diferencia así si en realidad los dos equipos fueran iguales.</li>
+      <li><strong>Hice gráficas</strong> para que los resultados se entiendan de un vistazo.</li>
+    </ol>
+  </section>
+
+  <!-- 4. Hallazgos -->
+  <section id="hallazgos">
+    <h2><span class="num">4</span>Mis hallazgos</h2>
+    <p>Primero, tres gráficas para conocer la base; después, tres gráficas que responden la hipótesis.</p>
+
+    <p class="subtitulo-bloque">Para conocer la base</p>
+
+    <h3>La mayoría de las películas están entre 6 y 8</h3>
+    <figure>
+      <img src="grafica1.png" alt="Histograma de calificaciones: 371 películas entre 6 y 7 y 367 entre 7 y 8" loading="lazy">
+      <figcaption>738 de las 1,000 películas tienen calificación entre 6 y 8; casi 3 de cada 4. Muy pocas están en los extremos: solo 1 por debajo de 2 y solo 1 de 9 o más.</figcaption>
+    </figure>
+
+    <h3>Hay muchas más películas recientes</h3>
+    <figure>
+      <img src="grafica2.png" alt="Películas por año: de 44 en 2006 a 297 en 2016" loading="lazy">
+      <figcaption>La base va de 2006 a 2016, pero no está pareja: 2016 tiene 297 películas, mientras que 2006 tiene solo 44.</figcaption>
+    </figure>
+
+    <h3>Los directores que más se repiten</h3>
+    <figure>
+      <img src="grafica3.png" alt="Los 10 directores con más películas, encabezados por Ridley Scott con 8" loading="lazy">
+      <figcaption>Ridley Scott es el que más aparece, con 8 películas. Le siguen M. Night Shyamalan, David Yates, Paul W.S. Anderson y Michael Bay con 6 cada uno. Christopher Nolan, Denis Villeneuve, Antoine Fuqua, Justin Lin y J.J. Abrams tienen 5.</figcaption>
+    </figure>
+
+    <hr class="separador">
+    <p class="subtitulo-bloque">Para responder la hipótesis</p>
+
+    <h3>Los directores frecuentes califican más alto: 7.01 contra 6.66</h3>
+    <figure>
+      <img src="grafica4.png" alt="Calificación promedio: 7.01 para directores con más de 3 películas y 6.66 para el resto" loading="lazy">
+      <figcaption>En promedio, las películas de directores con más de 3 películas sacan <strong>0.35 puntos más</strong> que las del resto.</figcaption>
+    </figure>
+
+    <h3>No es solo el promedio: todo el grupo está más arriba</h3>
+    <figure>
+      <img src="grafica5.png" alt="Diagrama de caja: el grupo frecuente tiene cuartiles más altos que el resto" loading="lazy">
+      <figcaption>Cada caja muestra dónde está la mitad central de las calificaciones de cada grupo. La caja azul está más arriba que la naranja, aunque las dos se enciman: también hay películas malas de directores frecuentes y buenas de directores con pocas.</figcaption>
+    </figure>
+    <div class="tabla-envoltura">
+      <table>
+        <thead>
+          <tr><th>Grupo</th><th class="n">Más baja</th><th class="n">Cuarta parte</th><th class="n">Mediana</th><th class="n">Tres cuartos</th><th class="n">Más alta</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Más de 3 películas</td><td class="n">3.9</td><td class="n">6.5</td><td class="n">7.1</td><td class="n">7.6</td><td class="n">9.0</td></tr>
+          <tr><td>3 o menos</td><td class="n">1.9</td><td class="n">6.1</td><td class="n">6.7</td><td class="n">7.3</td><td class="n">8.8</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Mientras más películas, mejor… hasta cierto punto</h3>
+    <figure>
+      <img src="grafica6.png" alt="Calificación promedio por número de películas del director: sube de 6.52 a 7.45 y baja a 6.41 en 6 o más" loading="lazy">
+      <figcaption>Aquí agrupé a los directores según cuántas películas tienen en la base. La calificación sube de 1 a 5 películas, pero los 5 directores con 6 o más bajan a 6.41.</figcaption>
+    </figure>
+    <div class="tabla-envoltura">
+      <table>
+        <thead>
+          <tr><th>Películas del director</th><th class="n">Directores</th><th class="n">Calificación promedio</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td class="n">444</td><td class="n">6.52</td></tr>
+          <tr><td>2</td><td class="n">109</td><td class="n">6.74</td></tr>
+          <tr><td>3</td><td class="n">49</td><td class="n">6.94</td></tr>
+          <tr><td>4</td><td class="n">26</td><td class="n">6.94</td></tr>
+          <tr class="alto"><td>5</td><td class="n">11</td><td class="n">7.45</td></tr>
+          <tr><td>6 o más</td><td class="n">5</td><td class="n">6.41</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>¿Fue pura suerte?</h3>
+    <p>La prueba de Mann-Whitney dio un valor p de <strong>0.0000022</strong>. Quiere decir que, si en realidad los dos grupos fueran iguales, encontrar una diferencia como la que vi pasaría por casualidad <strong>unas 2 veces en un millón</strong>. Es tan poco probable que podemos decir que la diferencia es real y no suerte.</p>
+  </section>
+
+  <!-- 5. Conclusión -->
+  <section id="conclusion">
+    <h2><span class="num">5</span>Conclusión: ¿se cumplió?</h2>
+    <div class="veredicto">
+      <span class="sello">Sí se cumplió</span>
+      <p>Los directores con más de 3 películas tienen una calificación promedio más alta (7.01) que los demás (6.66), y la prueba estadística indica que esa diferencia no es casualidad.</p>
+    </div>
+    <p>Pero hay que tomarlo con calma:</p>
+    <ul class="matices">
+      <li><strong>La diferencia es pequeña:</strong> 0.35 puntos en una escala del 1 al 10.</li>
+      <li><strong>No se cumple en todos los casos:</strong> los 5 directores con 6 o más películas tienen el promedio más bajo de todos (6.41). Como son muy pocos, uno o dos directores pueden mover mucho ese número.</li>
+      <li><strong>Los grupos se enciman:</strong> haber hecho muchas películas no garantiza que la siguiente sea buena.</li>
+      <li><strong>Que vayan juntas no quiere decir que una cause la otra:</strong> puede que la experiencia mejore las películas, o puede que a los directores con buenas calificaciones les den más oportunidades de filmar.</li>
+      <li><strong>Solo cuenta lo que hay en la base:</strong> son películas de 2006 a 2016, así que “número de películas” significa cuántas tiene cada director en esta base, no en toda su carrera.</li>
+    </ul>
+    <p>En resumen: <strong>la experiencia sí parece ir de la mano con mejores calificaciones, pero no lo es todo.</strong></p>
+  </section>
+
+  <div class="final">
+    <a class="boton" href="index.html">&#8592; Volver al inicio</a>
+    <p>Análisis hecho en Python (pandas, SciPy y matplotlib) con la base IMDB-Movie-Data de Kaggle.</p>
+  </div>
+
+</main>
+</body>
+</html>
